@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin — Casual.Hub</title>
+<style>
+  :root{--ink:#0a0a0a;--paper:#faf9f6;--muted:#6b6b66;--line:#e2e0d9;--card:#fff;--ok:#1f7a4d;--warn:#b23a2e;--soft:#f1efe9}
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:"Helvetica Neue",Arial,sans-serif;background:var(--paper);color:var(--ink);-webkit-font-smoothing:antialiased;line-height:1.45}
+  button{font-family:inherit;cursor:pointer}
+  .wrap{max-width:1080px;margin:0 auto;padding:18px 16px 80px}
+  .hidden{display:none !important}
+
+  /* login */
+  #loginView{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+  .loginbox{width:100%;max-width:380px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:28px 26px}
+  .loginbox h1{font-size:19px;letter-spacing:.02em;margin-bottom:4px}
+  .loginbox p{font-size:12.5px;color:var(--muted);margin-bottom:20px}
+  label{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:12px 0 5px}
+  input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:6px;font-size:14px;background:#fff;font-family:inherit;color:var(--ink)}
+  input:focus,select:focus{outline:2px solid #0a0a0a22;border-color:#0a0a0a}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--ink);color:#fff;border:1px solid var(--ink);padding:11px 16px;border-radius:6px;font-size:13.5px;font-weight:600;letter-spacing:.01em}
+  .btn:hover{opacity:.88}
+  .btn.ghost{background:#fff;color:var(--ink)}
+  .btn.sm{padding:6px 10px;font-size:12px;border-radius:5px}
+  .btn.warn{background:#fff;color:var(--warn);border-color:#e4c9c5}
+  .btn.block{width:100%;margin-top:18px}
+  .err{color:var(--warn);font-size:12.5px;margin-top:10px;min-height:16px}
+
+  /* topbar */
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 0 12px;border-bottom:2px solid var(--ink);margin-bottom:18px;flex-wrap:wrap}
+  .topbar .brand{font-size:13px;letter-spacing:.18em;text-transform:uppercase;font-weight:700}
+  .topbar .brand small{display:block;font-size:9.5px;letter-spacing:.14em;color:var(--muted);font-weight:500;margin-top:2px}
+  .topbar .who{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:10px}
+
+  /* tabs */
+  .tabs{display:flex;gap:8px;margin-bottom:20px}
+  .tab{padding:8px 15px;border:1px solid var(--line);border-radius:999px;background:#fff;font-size:13px;font-weight:600}
+  .tab.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+  /* stats */
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:18px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 15px}
+  .stat .n{font-size:26px;font-weight:700;letter-spacing:-.02em}
+  .stat .l{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:3px}
+
+  /* panel */
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+  .panel h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;margin-bottom:12px;color:var(--muted);font-weight:600}
+
+  /* table */
+  .tablewrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;min-width:760px}
+  th{text-align:left;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:8px 8px;border-bottom:1px solid var(--line)}
+  td{padding:8px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+  tr:last-child td{border-bottom:0}
+  .thumb{width:38px;height:46px;border-radius:4px;background:var(--soft);object-fit:cover;display:block}
+  .pill{display:inline-block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;padding:2px 7px;border-radius:999px;border:1px solid var(--line)}
+  .pill.ready{background:#e8f3ec;border-color:#bfdccb;color:var(--ok)}
+  .pill.sold{background:#f5e9e7;border-color:#e4c9c5;color:var(--warn)}
+  .pill.hidden{background:var(--soft);color:var(--muted)}
+  .rowbtns{display:flex;gap:6px;white-space:nowrap}
+
+  /* modal */
+  .modal{position:fixed;inset:0;background:rgba(10,10,10,.55);display:flex;align-items:flex-start;justify-content:center;padding:24px 14px;overflow-y:auto;z-index:50}
+  .modalbox{width:100%;max-width:520px;background:#fff;border-radius:10px;padding:22px 20px 24px}
+  .modalbox h3{font-size:17px;margin-bottom:2px}
+  .modalbox .hint{font-size:12px;color:var(--muted);margin-bottom:10px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+  .modalactions{display:flex;gap:8px;margin-top:20px}
+  .modalactions .btn{flex:1}
+
+  /* analytics */
+  .chart{width:100%;height:150px;display:block}
+  .bars{display:flex;align-items:flex-end;gap:3px;height:110px;margin-top:8px}
+  .bars>div{flex:1;background:#0a0a0a;border-radius:2px 2px 0 0;min-height:2px;opacity:.85}
+  .xlab{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:5px}
+  .list{font-size:13px}
+  .list .li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line)}
+  .list .li:last-child{border-bottom:0}
+  .list .li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#333}
+  .list .li b{font-variant-numeric:tabular-nums}
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:640px){.split{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}}
+  .empty{font-size:13px;color:var(--muted);padding:14px 0;text-align:center}
+</style>
+</head>
+<body>
+
+<!-- ================= LOGIN ================= -->
+<div id="loginView">
+  <div class="loginbox">
+    <h1>Casual.Hub Admin</h1>
+    <p>Masuk buat posting produk & lihat analitik kunjungan.</p>
+    <label>Email</label>
+    <input id="loginEmail" type="email" autocomplete="username" placeholder="email@kamu.com">
+    <label>Password</label>
+    <input id="loginPass" type="password" autocomplete="current-password" placeholder="••••••••">
+    <button class="btn block" id="loginBtn">Masuk</button>
+    <div class="err" id="loginErr"></div>
+  </div>
+</div>
+
+<!-- ================= APP ================= -->
+<div id="appView" class="hidden">
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand">Casual.Hub <small>ADMIN DASHBOARD</small></div>
+    <div class="who"><span id="whoEmail"></span><button class="btn ghost sm" id="logoutBtn">Keluar</button></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab on" data-tab="produk">Produk</button>
+    <button class="tab" data-tab="analitik">Analitik Kunjungan</button>
+  </div>
+
+  <!-- ---------- PRODUK ---------- -->
+  <div id="tabProduk">
+    <div class="stats" id="prodStats"></div>
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px">
+        <h2 style="margin:0">Daftar Produk</h2>
+        <button class="btn sm" id="addBtn">+ Tambah Produk</button>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th></th><th>Kode</th><th>Brand</th><th>Model</th><th>Warna</th><th>Size</th><th>Harga</th><th>Coret</th><th>Status</th><th></th></tr></thead>
+          <tbody id="prodBody"></tbody>
+        </table>
+      </div>
+      <div class="empty hidden" id="prodEmpty">Belum ada produk. Klik “+ Tambah Produk”.</div>
+    </div>
+  </div>
+
+  <!-- ---------- ANALITIK ---------- -->
+  <div id="tabAnalitik" class="hidden">
+    <div class="stats" id="pvStats"></div>
+    <div class="panel">
+      <h2>Kunjungan 30 Hari Terakhir</h2>
+      <div class="bars" id="pvBars"></div>
+      <div class="xlab"><span id="pvFrom"></span><span id="pvTo"></span></div>
+    </div>
+    <div class="split">
+      <div class="panel">
+        <h2>Sumber Kunjungan</h2>
+        <div class="list" id="pvRefs"></div>
+      </div>
+      <div class="panel">
+        <h2>Halaman Teratas</h2>
+        <div class="list" id="pvPaths"></div>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Perangkat</h2>
+      <div class="list" id="pvDevices"></div>
+    </div>
+    <p style="font-size:11.5px;color:var(--muted)">Data ini dari tracker sendiri (Supabase). Google Analytics 4 jalan terpisah di website.</p>
+  </div>
+</div>
+</div>
+
+<!-- ================= MODAL PRODUK ================= -->
+<div id="modal" class="modal hidden">
+  <div class="modalbox">
+    <h3 id="modalTitle">Tambah Produk</h3>
+    <p class="hint">Kode harus unik (dipakai di tombol WA). Kosongkan diskon kalau tidak ada.</p>
+    <div class="grid2">
+      <div><label>Kode</label><input id="f_code" placeholder="cth: N30"></div>
+      <div><label>Brand</label><input id="f_brand" list="brandList" placeholder="Napapijri">
+        <datalist id="brandList"></datalist></div>
+      <div><label>Model</label><input id="f_model" placeholder="Double Pocket Summer"></div>
+      <div><label>Warna</label><input id="f_color" placeholder="Black"></div>
+      <div><label>Size</label><input id="f_size" placeholder="S / M / L / XL"></div>
+      <div><label>Kondisi</label><input id="f_cond" placeholder="Mulus"></div>
+      <div><label>Harga</label><input id="f_price" type="number" inputmode="numeric" placeholder="1750000"></div>
+      <div><label>Harga coret (opsional)</label><input id="f_disc" type="number" inputmode="numeric" placeholder="1500000"></div>
+      <div><label>Status</label>
+        <select id="f_status">
+          <option value="ready">Ready (tampil di web)</option>
+          <option value="sold">Sold (disembunyikan)</option>
+          <option value="hidden">Hidden (disembunyikan)</option>
+        </select>
+      </div>
+      <div><label>Foto produk</label><input id="f_image" type="file" accept="image/*"></div>
+    </div>
+    <div id="imgPrevWrap" class="hidden" style="margin-top:12px">
+      <img id="imgPrev" class="thumb" style="width:90px;height:110px">
+    </div>
+    <div class="err" id="formErr"></div>
+    <div class="modalactions">
+      <button class="btn ghost" id="cancelBtn">Batal</button>
+      <button class="btn" id="saveBtn">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* ====== ISI 2 BARIS INI DENGAN DATA SUPABASE KAMU ====== */
+const SUPABASE_URL = "PASTE_SUPABASE_URL";        // cth: https://xxxx.supabase.co
+const SUPABASE_ANON_KEY = "PASTE_ANON_KEY";       // anon / publishable key (aman untuk publik)
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const $ = id => document.getElementById(id);
+
+let products = [];
+let editingId = null;
+let newFile = null;
+
+/* ---------- AUTH ---------- */
+async function initAuth(){
+  const { data } = await sb.auth.getSession();
+  if (data.session) showApp(data.session); else showLogin();
+  sb.auth.onAuthStateChange((_e, s) => { s ? showApp(s) : showLogin(); });
+}
+function showLogin(){
+  $("loginView").classList.remove("hidden");
+  $("appView").classList.add("hidden");
+}
+function showApp(session){
+  $("loginView").classList.add("hidden");
+  $("appView").classList.remove("hidden");
+  $("whoEmail").textContent = session.user.email || "";
+  loadProducts();
+  loadAnalytics();
+}
+$("loginBtn").onclick = async () => {
+  $("loginErr").textContent = "";
+  const email = $("loginEmail").value.trim(), password = $("loginPass").value;
+  if(!email || !password){ $("loginErr").textContent = "Email & password wajib diisi."; return; }
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if(error) $("loginErr").textContent = "Gagal masuk: " + error.message;
+};
+$("loginPass").addEventListener("keydown", e => { if(e.key === "Enter") $("loginBtn").click(); });
+$("logoutBtn").onclick = async () => { await sb.auth.signOut(); };
+
+/* ---------- TABS ---------- */
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tab").forEach(x => x.classList.remove("on"));
+  b.classList.add("on");
+  $("tabProduk").classList.toggle("hidden", b.dataset.tab !== "produk");
+  $("tabAnalitik").classList.toggle("hidden", b.dataset.tab !== "analitik");
+});
+
+/* ---------- PRODUK ---------- */
+const rp = n => n ? "Rp" + Number(n).toLocaleString("id-ID") : "—";
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function loadProducts(){
+  const { data, error } = await sb.from("products").select("*").order("created_at", { ascending: false });
+  if(error){ alert("Gagal load produk: " + error.message); return; }
+  products = data || [];
+  renderProducts();
+}
+
+function renderProducts(){
+  const ready = products.filter(p => p.status === "ready").length;
+  const sold = products.filter(p => p.status === "sold").length;
+  const hidden = products.filter(p => p.status === "hidden").length;
+  $("prodStats").innerHTML = `
+    <div class="stat"><div class="n">${products.length}</div><div class="l">Total</div></div>
+    <div class="stat"><div class="n">${ready}</div><div class="l">Ready (tampil)</div></div>
+    <div class="stat"><div class="n">${sold}</div><div class="l">Sold</div></div>
+    <div class="stat"><div class="n">${hidden}</div><div class="l">Hidden</div></div>`;
+
+  $("prodBody").innerHTML = products.map(p => `
+    <tr>
+      <td>${p.image_url ? `<img class="thumb" src="${esc(p.image_url)}" alt="">` : `<div class="thumb"></div>`}</td>
+      <td><b>${esc(p.code)}</b></td>
+      <td>${esc(p.brand)}</td>
+      <td>${esc(p.model)}</td>
+      <td>${esc(p.color)}</td>
+      <td>${esc(p.size)}</td>
+      <td>${rp(p.price)}</td>
+      <td>${p.disc ? rp(p.disc) : "—"}</td>
+      <td><span class="pill ${esc(p.status)}">${esc(p.status)}</span></td>
+      <td class="rowbtns">
+        <button class="btn ghost sm" onclick="openEdit('${p.id}')">Edit</button>
+        <button class="btn warn sm" onclick="delProduct('${p.id}')">Hapus</button>
+      </td>
+    </tr>`).join("");
+
+  $("prodEmpty").classList.toggle("hidden", products.length > 0);
+  const brands = Array.from(new Set(products.map(p => p.brand).filter(Boolean)));
+  $("brandList").innerHTML = brands.map(b => `<option value="${esc(b)}">`).join("");
+}
+
+function fillBrandsIntoDatalist(){}
+
+function openAdd(){
+  editingId = null; newFile = null;
+  $("modalTitle").textContent = "Tambah Produk";
+  ["f_code","f_brand","f_model","f_color","f_size","f_cond","f_price","f_disc","f_image"].forEach(i => $(i).value = "");
+  $("f_status").value = "ready";
+  $("imgPrevWrap").classList.add("hidden");
+  $("formErr").textContent = "";
+  $("modal").classList.remove("hidden");
+}
+function openEdit(id){
+  const p = products.find(x => x.id === id); if(!p) return;
+  editingId = id; newFile = null;
+  $("modalTitle").textContent = "Edit Produk — " + p.code;
+  $("f_code").value = p.code || ""; $("f_brand").value = p.brand || "";
+  $("f_model").value = p.model || ""; $("f_color").value = p.color || "";
+  $("f_size").value = p.size || ""; $("f_cond").value = p.cond || "";
+  $("f_price").value = p.price || ""; $("f_disc").value = p.disc || "";
+  $("f_status").value = p.status || "ready";
+  $("f_image").value = "";
+  if(p.image_url){ $("imgPrev").src = p.image_url; $("imgPrevWrap").classList.remove("hidden"); }
+  else $("imgPrevWrap").classList.add("hidden");
+  $("formErr").textContent = "";
+  $("modal").classList.remove("hidden");
+}
+$("addBtn").onclick = openAdd;
+$("cancelBtn").onclick = () => $("modal").classList.add("hidden");
+$("f_image").onchange = e => {
+  const f = e.target.files && e.target.files[0]; if(!f) return;
+  newFile = f;
+  $("imgPrev").src = URL.createObjectURL(f);
+  $("imgPrevWrap").classList.remove("hidden");
+};
+
+$("saveBtn").onclick = async () => {
+  const code = $("f_code").value.trim().toUpperCase();
+  const brand = $("f_brand").value.trim();
+  if(!code || !brand){ $("formErr").textContent = "Kode & brand wajib diisi."; return; }
+  $("formErr").textContent = "";
+  $("saveBtn").disabled = true; $("saveBtn").textContent = "Menyimpan…";
+
+  let image_url = null;
+  if(editingId){
+    const cur = products.find(x => x.id === editingId);
+    image_url = cur ? cur.image_url : null;
+  }
+  try{
+    if(newFile){
+      const ext = (newFile.name.split(".").pop() || "jpg").toLowerCase();
+      const path = code + "-" + Date.now() + "." + ext;
+      const up = await sb.storage.from("products").upload(path, newFile, { upsert: true, cacheControl: "3600" });
+      if(up.error) throw new Error("Upload foto: " + up.error.message);
+      const pub = sb.storage.from("products").getPublicUrl(path);
+      image_url = pub.data.publicUrl;
+    }
+    const payload = {
+      code, brand,
+      model: $("f_model").value.trim(),
+      color: $("f_color").value.trim(),
+      size: $("f_size").value.trim(),
+      cond: $("f_cond").value.trim(),
+      price: Number($("f_price").value) || 0,
+      disc: $("f_disc").value ? Number($("f_disc").value) : null,
+      status: $("f_status").value,
+      image_url
+    };
+    let res;
+    if(editingId) res = await sb.from("products").update(payload).eq("id", editingId);
+    else res = await sb.from("products").insert(payload);
+    if(res.error) throw new Error(res.error.message);
+    $("modal").classList.add("hidden");
+    await loadProducts();
+  }catch(e){
+    $("formErr").textContent = "Gagal: " + e.message;
+  }finally{
+    $("saveBtn").disabled = false; $("saveBtn").textContent = "Simpan";
+  }
+};
+
+async function delProduct(id){
+  const p = products.find(x => x.id === id);
+  if(!confirm("Hapus produk " + (p ? p.code : "") + "? Tidak bisa dibatalkan.")) return;
+  const { error } = await sb.from("products").delete().eq("id", id);
+  if(error){ alert("Gagal hapus: " + error.message); return; }
+  loadProducts();
+}
+
+/* ---------- ANALITIK ---------- */
+async function loadAnalytics(){
+  const since = new Date(Date.now() - 30*86400000).toISOString();
+  const { data, error } = await sb.from("pageviews")
+    .select("created_at,referrer,device,path,visitor")
+    .gte("created_at", since)
+    .order("created_at", { ascending: false })
+    .limit(30000);
+  if(error){ console.warn(error); return; }
+  const rows = data || [];
+
+  const dayKey = d => { const x = new Date(d); const o = new Date(x.getTime() - x.getTimezoneOffset()*60000); return o.toISOString().slice(0,10); };
+  const today = dayKey(new Date());
+  const days = [];
+  for(let i = 29; i >= 0; i--){ const d = new Date(Date.now() - i*86400000); days.push(dayKey(d)); }
+  const perDay = Object.fromEntries(days.map(d => [d, {views:0, visitors:new Set()}]));
+  rows.forEach(r => {
+    const k = dayKey(r.created_at);
+    if(!perDay[k]) perDay[k] = {views:0, visitors:new Set()};
+    perDay[k].views++;
+    perDay[k].visitors.add(r.visitor || "?");
+  });
+
+  const sum = (from) => {
+    let v = 0; const s = new Set();
+    days.filter(d => d >= from).forEach(d => { v += perDay[d].views; perDay[d].visitors.forEach(x => s.add(x)); });
+    return {v, u:s.size};
+  };
+  const week = sum(days[23]), month = sum(days[0]);
+  $("pvStats").innerHTML = `
+    <div class="stat"><div class="n">${perDay[today].views}</div><div class="l">Views hari ini</div></div>
+    <div class="stat"><div class="n">${perDay[today].visitors.size}</div><div class="l">Pengunjung hari ini</div></div>
+    <div class="stat"><div class="n">${week.v}</div><div class="l">Views 7 hari</div></div>
+    <div class="stat"><div class="n">${month.v}</div><div class="l">Views 30 hari</div></div>
+    <div class="stat"><div class="n">${month.u}</div><div class="l">Pengunjung unik 30 hari</div></div>`;
+
+  const max = Math.max(1, ...days.map(d => perDay[d].views));
+  $("pvBars").innerHTML = days.map(d => {
+    const v = perDay[d].views;
+    return `<div title="${d}: ${v} views" style="height:${Math.round(v/max*100)}%"></div>`;
+  }).join("");
+  $("pvFrom").textContent = days[0];
+  $("pvTo").textContent = days[days.length-1];
+
+  const count = (arr) => {
+    const m = new Map();
+    arr.forEach(x => m.set(x, (m.get(x) || 0) + 1));
+    return [...m.entries()].sort((a,b) => b[1]-a[1]);
+  };
+  const refLabel = r => {
+    if(!r) return "Langsung / (tanpa referrer)";
+    try{ return new URL(r).hostname.replace(/^www\./,""); }catch(e){ return r; }
+  };
+  const refs = count(rows.map(r => refLabel(r.referrer)));
+  $("pvRefs").innerHTML = refs.slice(0,8).map(([k,v]) => `<div class="li"><span>${esc(k)}</span><b>${v}</b></div>`).join("") || '<div class="empty">Belum ada data</div>';
+
+  const paths = count(rows.map(r => r.path || "/"));
+  $("pvPaths").innerHTML = paths.slice(0,8).map(([k,v]) => `<div class="li"><span>${esc(k)}</span><b>${v}</b></div>`).join("") || '<div class="empty">Belum ada data</div>';
+
+  const devs = count(rows.map(r => r.device || "?"));;
+  $("pvDevices").innerHTML = devs.map(([k,v]) => `<div class="li"><span>${esc(k)}</span><b>${v}</b></div>`).join("") || '<div class="empty">Belum ada data</div>';
+}
+
+initAuth();
+</script>
+</body>
+</html>

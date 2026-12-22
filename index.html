@@ -101,9 +101,10 @@
   .card{background:var(--card);border:1px solid var(--line);border-radius:6px;overflow:hidden;display:flex;flex-direction:column;transition:.22s}
   .card:hover{transform:translateY(-3px);box-shadow:0 14px 34px rgba(0,0,0,.08);border-color:#cfccc3}
   .ph{aspect-ratio:4/5;position:relative;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#efeee8,#e3e1d8);color:#b7b4a9;overflow:hidden}
+  .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
   .ph .initial{font-family:Georgia,serif;font-style:italic;font-size:44px;opacity:.55}
-  .ph .code{position:absolute;top:9px;left:9px;font-size:10px;letter-spacing:.12em;background:rgba(10,10,10,.82);color:#fff;padding:4px 8px;border-radius:3px;font-weight:600}
-  .ph .cond{position:absolute;bottom:9px;left:9px;font-size:9.5px;letter-spacing:.06em;background:#fff;border:1px solid var(--line);padding:3px 7px;border-radius:3px;color:var(--muted);text-transform:uppercase;max-width:85%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ph .code{position:absolute;top:9px;z-index:2;left:9px;font-size:10px;letter-spacing:.12em;background:rgba(10,10,10,.82);color:#fff;padding:4px 8px;border-radius:3px;font-weight:600}
+  .ph .cond{position:absolute;bottom:9px;z-index:2;left:9px;font-size:9.5px;letter-spacing:.06em;background:#fff;border:1px solid var(--line);padding:3px 7px;border-radius:3px;color:var(--muted);text-transform:uppercase;max-width:85%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .card .body{padding:13px 14px 15px;display:flex;flex-direction:column;gap:6px;flex:1}
   .card .brandl{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
   .card .model{font-size:14.5px;font-weight:600;line-height:1.25;letter-spacing:-.01em}
@@ -215,8 +216,13 @@
 </footer>
 
 <script>
-/* DATA STOK — dari Google Sheet (desember). Nanti auto-sync. */
-const WA = "6282241431041"; // GANTI nomor WA
+/* ====== SUPABASE (isi kalau sudah siap; biar kosong = pakai daftar statis di bawah) ====== */
+const SUPABASE_URL = "PASTE_SUPABASE_URL";
+const SUPA_ANON = "PASTE_ANON_KEY";
+const GA4_ID = ""; // isi G-XXXXXXX kalau properti GA4 sudah dibuat
+
+/* DATA STOK — fallback statis. */
+const WA = "6282241431041";
 const PRODUCTS = [
  {code:"W12", brand:"Napapijri", model:"Cordura", color:"Black", size:"S", price:1900000, disc:1500000, cond:"Kikis & luka leher"},
  {code:"B26", brand:"Ellesse", model:"TC", color:"Yellow/Navy", size:"S", price:750000, disc:600000, cond:"Good"},
@@ -322,6 +328,7 @@ function render(list){
     const cond = (LANG === "en" && COND_EN[p.cond]) ? COND_EN[p.cond] : p.cond;
     return `<div class="card">
       <div class="ph">
+        ${p.img ? `<img src="${p.img}" alt="${p.brand} ${p.model}" loading="lazy">` : ""}
         <span class="code">${p.code}</span>
         <span class="initial">${p.brand[0]}</span>
         <span class="cond">${cond}</span>
@@ -369,6 +376,59 @@ document.getElementById("langBtn").addEventListener("click", ()=>{
 });
 
 applyLang(LANG);
+
+/* ---- katalog dari Supabase (fallback ke daftar statis) ---- */
+async function loadCatalog(){
+  if(!SUPABASE_URL.startsWith("http")) return;
+  try{
+    const r = await fetch(SUPABASE_URL + "/rest/v1/products?select=code,brand,model,color,size,price,disc,cond,image_url&status=eq.ready&order=created_at.asc", {
+      headers:{ apikey: SUPA_ANON, Authorization: "Bearer " + SUPA_ANON }
+    });
+    if(!r.ok) return;
+    const rows = await r.json();
+    if(Array.isArray(rows) && rows.length){
+      PRODUCTS.splice(0, PRODUCTS.length, ...rows.map(p => ({
+        code:p.code, brand:p.brand, model:p.model, color:p.color, size:p.size,
+        price:p.price, disc:p.disc, cond:p.cond, img:p.image_url || null
+      })));
+      activeBrand = "__all__";
+      buildFilters(); render(PRODUCTS);
+    }
+  }catch(e){ /* silent — tetap pakai daftar statis */ }
+}
+loadCatalog();
+
+/* ---- tracker kunjungan (pageview) ---- */
+(function(){
+  if(!SUPABASE_URL.startsWith("http")) return;
+  try{
+    let vid = localStorage.getItem("ch_vid");
+    if(!vid){ vid = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("ch_vid", vid); }
+    fetch(SUPABASE_URL + "/rest/v1/pageviews", {
+      method:"POST",
+      headers:{ apikey: SUPA_ANON, Authorization: "Bearer " + SUPA_ANON, "Content-Type":"application/json", Prefer:"return=minimal" },
+      body: JSON.stringify({
+        path: location.pathname + (location.search || ""),
+        referrer: document.referrer || null,
+        device: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? "mobile" : "desktop",
+        visitor: vid
+      }),
+      keepalive: true
+    }).catch(()=>{});
+  }catch(e){}
+})();
+
+/* ---- GA4 (aktif kalau GA4_ID diisi) ---- */
+if(GA4_ID){
+  (function(){
+    const s = document.createElement("script"); s.async = true;
+    s.src = "https://www.googletagmanager.com/gtag/js?id=" + GA4_ID;
+    document.head.appendChild(s);
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function(){ dataLayer.push(arguments); };
+    gtag("js", new Date()); gtag("config", GA4_ID);
+  })();
+}
 
 document.getElementById("waTop").href = "https://wa.me/"+WA;
 document.getElementById("waFoot").href = "https://wa.me/"+WA;
