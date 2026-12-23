@@ -152,9 +152,25 @@
         <div class="list" id="pvPaths"></div>
       </div>
     </div>
+    <div class="split">
+      <div class="panel">
+        <h2>Perangkat</h2>
+        <div class="list" id="pvDevices"></div>
+      </div>
+      <div class="panel">
+        <h2>Kota Teratas</h2>
+        <div class="list" id="pvCities"></div>
+      </div>
+    </div>
     <div class="panel">
-      <h2>Perangkat</h2>
-      <div class="list" id="pvDevices"></div>
+      <h2>Pengunjung Terbaru</h2>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Waktu</th><th>Lokasi</th><th>IP</th><th>ISP</th><th>Perangkat</th><th>Sumber</th></tr></thead>
+          <tbody id="pvRecent"></tbody>
+        </table>
+      </div>
+      <div class="empty hidden" id="pvRecentEmpty">Belum ada pengunjung tercatat.</div>
     </div>
     <p style="font-size:11.5px;color:var(--muted)">Data ini dari tracker sendiri (Supabase). Google Analytics 4 jalan terpisah di website.</p>
   </div>
@@ -379,7 +395,7 @@ async function delProduct(id){
 async function loadAnalytics(){
   const since = new Date(Date.now() - 30*86400000).toISOString();
   const { data, error } = await sb.from("pageviews")
-    .select("created_at,referrer,device,path,visitor")
+    .select("created_at,referrer,device,path,visitor,ip,city,region,country,isp")
     .gte("created_at", since)
     .order("created_at", { ascending: false })
     .limit(30000);
@@ -436,6 +452,24 @@ async function loadAnalytics(){
 
   const devs = count(rows.map(r => r.device || "?"));;
   $("pvDevices").innerHTML = devs.map(([k,v]) => `<div class="li"><span>${esc(k)}</span><b>${v}</b></div>`).join("") || '<div class="empty">Belum ada data</div>';
+
+  // kota
+  const cityLabel = r => r.city ? [r.city, r.region, r.country].filter(Boolean).join(", ") : "Tidak diketahui";
+  const cities = count(rows.map(cityLabel));
+  $("pvCities").innerHTML = cities.slice(0,8).map(([k,v]) => `<div class="li"><span>${esc(k)}</span><b>${v}</b></div>`).join("") || '<div class="empty">Belum ada data</div>';
+
+  // pengunjung terbaru
+  const fmtTime = t => { const d = new Date(t); return d.toLocaleString("id-ID", {day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit"}); };
+  const recent = rows.slice(0, 25);
+  $("pvRecent").innerHTML = recent.map(r => `<tr>
+      <td>${fmtTime(r.created_at)}</td>
+      <td>${esc(cityLabel(r))}</td>
+      <td>${esc(r.ip || "—")}</td>
+      <td>${esc(r.isp || "—")}</td>
+      <td>${esc(r.device || "—")}</td>
+      <td>${esc(refLabel(r.referrer))}</td>
+    </tr>`).join("");
+  $("pvRecentEmpty").classList.toggle("hidden", recent.length > 0);
 }
 
 initAuth();
