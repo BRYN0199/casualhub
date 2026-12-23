@@ -394,7 +394,7 @@ async function loadCatalog(){
     });
     if(!r.ok) return;
     const rows = await r.json();
-    if(Array.isArray(rows) && rows.length){
+    if(Array.isArray(rows)){
       PRODUCTS.splice(0, PRODUCTS.length, ...rows.map(p => ({
         code:p.code, brand:p.brand, model:p.model, color:p.color, size:p.size,
         price:p.price, disc:p.disc, cond:p.cond, img:p.image_url || null,
