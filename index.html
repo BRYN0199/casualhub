@@ -101,7 +101,14 @@
   .card{background:var(--card);border:1px solid var(--line);border-radius:6px;overflow:hidden;display:flex;flex-direction:column;transition:.22s}
   .card:hover{transform:translateY(-3px);box-shadow:0 14px 34px rgba(0,0,0,.08);border-color:#cfccc3}
   .ph{aspect-ratio:4/5;position:relative;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#efeee8,#e3e1d8);color:#b7b4a9;overflow:hidden}
-  .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
+  .ph .slides img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s;z-index:1}
+  .ph .slides img.on{opacity:1}
+  .ph .nav{position:absolute;top:50%;transform:translateY(-50%);z-index:3;width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.92);border:0;font-size:14px;line-height:1;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .2s;cursor:pointer;color:#0a0a0a;padding:0}
+  .ph:hover .nav{opacity:1}
+  .ph .nav.prev{left:7px}.ph .nav.next{right:7px}
+  .ph .dots{position:absolute;bottom:10px;right:9px;z-index:3;display:flex;gap:3px}
+  .ph .dots i{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.55);display:block}
+  .ph .dots i.on{background:#fff}
   .ph .initial{font-family:Georgia,serif;font-style:italic;font-size:44px;opacity:.55}
   .ph .code{position:absolute;top:9px;z-index:2;left:9px;font-size:10px;letter-spacing:.12em;background:rgba(10,10,10,.82);color:#fff;padding:4px 8px;border-radius:3px;font-weight:600}
   .ph .cond{position:absolute;bottom:9px;z-index:2;left:9px;font-size:9.5px;letter-spacing:.06em;background:#fff;border:1px solid var(--line);padding:3px 7px;border-radius:3px;color:var(--muted);text-transform:uppercase;max-width:85%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -328,7 +335,8 @@ function render(list){
     const cond = (LANG === "en" && COND_EN[p.cond]) ? COND_EN[p.cond] : p.cond;
     return `<div class="card">
       <div class="ph">
-        ${p.img ? `<img src="${p.img}" alt="${p.brand} ${p.model}" loading="lazy">` : ""}
+        ${(() => { const im = (p.imgs && p.imgs.length) ? p.imgs : (p.img ? [p.img] : []); return im.length ? `<div class="slides">${im.map((u,i)=>`<img class="${i===0?"on":""}" src="${u}" alt="${p.brand} ${p.model}" loading="lazy">`).join("")}</div>` : ""; })()}
+        ${(() => { const im = (p.imgs && p.imgs.length) ? p.imgs : (p.img ? [p.img] : []); return im.length > 1 ? `<button class="nav prev" aria-label="sebelumnya">‹</button><button class="nav next" aria-label="berikutnya">›</button><div class="dots">${im.map((_,i)=>`<i class="${i===0?"on":""}"></i>`).join("")}</div>` : ""; })()}
         <span class="code">${p.code}</span>
         <span class="initial">${p.brand[0]}</span>
         <span class="cond">${cond}</span>
@@ -381,7 +389,7 @@ applyLang(LANG);
 async function loadCatalog(){
   if(!SUPABASE_URL.startsWith("http")) return;
   try{
-    const r = await fetch(SUPABASE_URL + "/rest/v1/products?select=code,brand,model,color,size,price,disc,cond,image_url&status=eq.ready&order=created_at.asc", {
+    const r = await fetch(SUPABASE_URL + "/rest/v1/products?select=*&status=eq.ready&order=created_at.asc", {
       headers:{ apikey: SUPA_ANON, Authorization: "Bearer " + SUPA_ANON }
     });
     if(!r.ok) return;
@@ -389,7 +397,8 @@ async function loadCatalog(){
     if(Array.isArray(rows) && rows.length){
       PRODUCTS.splice(0, PRODUCTS.length, ...rows.map(p => ({
         code:p.code, brand:p.brand, model:p.model, color:p.color, size:p.size,
-        price:p.price, disc:p.disc, cond:p.cond, img:p.image_url || null
+        price:p.price, disc:p.disc, cond:p.cond, img:p.image_url || null,
+        imgs:(Array.isArray(p.images) && p.images.length ? p.images : (p.image_url ? [p.image_url] : []))
       })));
       activeBrand = "__all__";
       buildFilters(); render(PRODUCTS);
@@ -429,6 +438,35 @@ loadCatalog();
     };
     post(geo, function(){ post({}); }); // fallback kalau kolom geo belum ada
   }).catch(function(){ post({}); });
+})();
+
+/* ---- geser foto produk (carousel) ---- */
+(function(){
+  const go = (ph, dir) => {
+    const imgs = Array.from(ph.querySelectorAll(".slides img"));
+    if(imgs.length < 2) return;
+    let idx = imgs.findIndex(i => i.classList.contains("on"));
+    idx = (idx + dir + imgs.length) % imgs.length;
+    imgs.forEach((im, i) => im.classList.toggle("on", i === idx));
+    ph.querySelectorAll(".dots i").forEach((d, i) => d.classList.toggle("on", i === idx));
+  };
+  grid.addEventListener("click", e => {
+    const btn = e.target.closest(".nav");
+    if(!btn) return;
+    const ph = btn.closest(".ph"); if(!ph) return;
+    go(ph, btn.classList.contains("next") ? 1 : -1);
+  });
+  let tsX = 0, tsPh = null;
+  grid.addEventListener("touchstart", e => {
+    const ph = e.target.closest(".ph"); if(!ph) return;
+    tsPh = ph; tsX = e.touches[0].clientX;
+  }, {passive:true});
+  grid.addEventListener("touchend", e => {
+    if(!tsPh) return;
+    const dx = e.changedTouches[0].clientX - tsX;
+    if(Math.abs(dx) > 30) go(tsPh, dx < 0 ? 1 : -1);
+    tsPh = null;
+  }, {passive:true});
 })();
 
 /* ---- GA4 (aktif kalau GA4_ID diisi) ---- */

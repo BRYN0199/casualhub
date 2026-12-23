@@ -71,6 +71,12 @@
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
   .modalactions{display:flex;gap:8px;margin-top:20px}
   .modalactions .btn{flex:1}
+  .imgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px}
+  .icell{position:relative;aspect-ratio:4/5;border-radius:6px;overflow:hidden;background:var(--soft);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:#b9b6ab;font-size:18px}
+  .icell img{width:100%;height:100%;object-fit:cover;display:block}
+  .icell .x{position:absolute;top:3px;right:3px;background:rgba(10,10,10,.82);color:#fff;border:0;border-radius:50%;width:20px;height:20px;font-size:12px;line-height:1;padding:0;z-index:2}
+  .icell .cover{position:absolute;bottom:0;left:0;right:0;background:rgba(10,10,10,.75);color:#fff;font-size:8px;letter-spacing:.1em;text-align:center;padding:2px;z-index:2}
+  .countlbl{font-size:11px;color:var(--muted)}
 
   /* analytics */
   .chart{width:100%;height:150px;display:block}
@@ -199,10 +205,12 @@
           <option value="hidden">Hidden (disembunyikan)</option>
         </select>
       </div>
-      <div><label>Foto produk</label><input id="f_image" type="file" accept="image/*"></div>
     </div>
-    <div id="imgPrevWrap" class="hidden" style="margin-top:12px">
-      <img id="imgPrev" class="thumb" style="width:90px;height:110px">
+    <div style="margin-top:14px">
+      <label style="display:flex;justify-content:space-between;align-items:center">Foto produk (maks 8) <span class="countlbl" id="imgCount">0 / 8</span></label>
+      <div class="imgrid" id="imgGrid"></div>
+      <input id="f_images" type="file" accept="image/*" multiple style="margin-top:8px">
+      <div class="hint">Bisa pilih beberapa sekaligus. Foto pertama = cover. Tekan × buat hapus.</div>
     </div>
     <div class="err" id="formErr"></div>
     <div class="modalactions">
@@ -223,7 +231,9 @@ const $ = id => document.getElementById(id);
 
 let products = [];
 let editingId = null;
-let newFile = null;
+let imageList = [];    // URL foto tersimpan (maks 8)
+let pendingImgs = [];  // { file, url } belum di-upload
+const MAX_IMGS = 8;
 
 /* ---------- AUTH ---------- */
 async function initAuth(){
@@ -283,7 +293,7 @@ function renderProducts(){
 
   $("prodBody").innerHTML = products.map(p => `
     <tr>
-      <td>${p.image_url ? `<img class="thumb" src="${esc(p.image_url)}" alt="">` : `<div class="thumb"></div>`}</td>
+      <td>${p.image_url ? `<img class="thumb" src="${esc(p.image_url)}" alt="">` : `<div class="thumb"></div>`}${(Array.isArray(p.images) && p.images.length > 1) ? `<div style="font-size:9px;color:var(--muted);text-align:center;margin-top:2px">${p.images.length} foto</div>` : ""}</td>
       <td><b>${esc(p.code)}</b></td>
       <td>${esc(p.brand)}</td>
       <td>${esc(p.model)}</td>
@@ -306,36 +316,58 @@ function renderProducts(){
 function fillBrandsIntoDatalist(){}
 
 function openAdd(){
-  editingId = null; newFile = null;
+  editingId = null; imageList = []; pendingImgs = [];
   $("modalTitle").textContent = "Tambah Produk";
-  ["f_code","f_brand","f_model","f_color","f_size","f_cond","f_price","f_disc","f_image"].forEach(i => $(i).value = "");
+  ["f_code","f_brand","f_model","f_color","f_size","f_cond","f_price","f_disc","f_images"].forEach(i => $(i).value = "");
   $("f_status").value = "ready";
-  $("imgPrevWrap").classList.add("hidden");
   $("formErr").textContent = "";
+  renderImgGrid();
   $("modal").classList.remove("hidden");
 }
 function openEdit(id){
   const p = products.find(x => x.id === id); if(!p) return;
-  editingId = id; newFile = null;
+  editingId = id; pendingImgs = [];
+  imageList = (Array.isArray(p.images) && p.images.length ? p.images : (p.image_url ? [p.image_url] : [])).slice(0, MAX_IMGS);
   $("modalTitle").textContent = "Edit Produk — " + p.code;
   $("f_code").value = p.code || ""; $("f_brand").value = p.brand || "";
   $("f_model").value = p.model || ""; $("f_color").value = p.color || "";
   $("f_size").value = p.size || ""; $("f_cond").value = p.cond || "";
   $("f_price").value = p.price || ""; $("f_disc").value = p.disc || "";
   $("f_status").value = p.status || "ready";
-  $("f_image").value = "";
-  if(p.image_url){ $("imgPrev").src = p.image_url; $("imgPrevWrap").classList.remove("hidden"); }
-  else $("imgPrevWrap").classList.add("hidden");
+  $("f_images").value = "";
   $("formErr").textContent = "";
+  renderImgGrid();
   $("modal").classList.remove("hidden");
 }
+
+function renderImgGrid(){
+  const cells = [];
+  imageList.forEach((u, i) => cells.push(
+    `<div class="icell"><img src="${esc(u)}" alt=""><button type="button" class="x" data-t="saved" data-i="${i}">×</button>${i === 0 ? '<span class="cover">COVER</span>' : ""}</div>`));
+  pendingImgs.forEach((p, i) => cells.push(
+    `<div class="icell"><img src="${p.url}" alt=""><button type="button" class="x" data-t="pending" data-i="${i}">×</button></div>`));
+  const total = imageList.length + pendingImgs.length;
+  for(let i = total; i < MAX_IMGS; i++) cells.push(`<div class="icell">+</div>`);
+  $("imgGrid").innerHTML = cells.join("");
+  $("imgCount").textContent = total + " / " + MAX_IMGS;
+}
+$("imgGrid").addEventListener("click", e => {
+  const b = e.target.closest("button.x"); if(!b) return;
+  const i = Number(b.dataset.i);
+  if(b.dataset.t === "saved") imageList.splice(i, 1);
+  else pendingImgs.splice(i, 1);
+  renderImgGrid();
+});
 $("addBtn").onclick = openAdd;
 $("cancelBtn").onclick = () => $("modal").classList.add("hidden");
-$("f_image").onchange = e => {
-  const f = e.target.files && e.target.files[0]; if(!f) return;
-  newFile = f;
-  $("imgPrev").src = URL.createObjectURL(f);
-  $("imgPrevWrap").classList.remove("hidden");
+$("f_images").onchange = e => {
+  const files = Array.from(e.target.files || []);
+  if(!files.length) return;
+  const space = MAX_IMGS - imageList.length - pendingImgs.length;
+  files.slice(0, Math.max(0, space)).forEach(f => pendingImgs.push({ file: f, url: URL.createObjectURL(f) }));
+  if(files.length > space) $("formErr").textContent = "Maksimal 8 foto — sebagian dilewati.";
+  e.target.value = "";
+  renderImgGrid();
 };
 
 $("saveBtn").onclick = async () => {
@@ -345,20 +377,16 @@ $("saveBtn").onclick = async () => {
   $("formErr").textContent = "";
   $("saveBtn").disabled = true; $("saveBtn").textContent = "Menyimpan…";
 
-  let image_url = null;
-  if(editingId){
-    const cur = products.find(x => x.id === editingId);
-    image_url = cur ? cur.image_url : null;
-  }
   try{
-    if(newFile){
-      const ext = (newFile.name.split(".").pop() || "jpg").toLowerCase();
-      const path = code + "-" + Date.now() + "." + ext;
-      const up = await sb.storage.from("products").upload(path, newFile, { upsert: true, cacheControl: "3600" });
+    const uploaded = [];
+    for(const p of pendingImgs){
+      const ext = (p.file.name.split(".").pop() || "jpg").toLowerCase();
+      const path = code + "-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6) + "." + ext;
+      const up = await sb.storage.from("products").upload(path, p.file, { upsert: true, cacheControl: "3600" });
       if(up.error) throw new Error("Upload foto: " + up.error.message);
-      const pub = sb.storage.from("products").getPublicUrl(path);
-      image_url = pub.data.publicUrl;
+      uploaded.push(sb.storage.from("products").getPublicUrl(path).data.publicUrl);
     }
+    const images = imageList.concat(uploaded).slice(0, MAX_IMGS);
     const payload = {
       code, brand,
       model: $("f_model").value.trim(),
@@ -368,7 +396,8 @@ $("saveBtn").onclick = async () => {
       price: Number($("f_price").value) || 0,
       disc: $("f_disc").value ? Number($("f_disc").value) : null,
       status: $("f_status").value,
-      image_url
+      images,
+      image_url: images[0] || null
     };
     let res;
     if(editingId) res = await sb.from("products").update(payload).eq("id", editingId);
