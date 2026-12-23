@@ -407,66 +407,22 @@ async function loadCatalog(){
 }
 loadCatalog();
 
-/* ---- tracker kunjungan (pageview + geo) ---- */
+/* ---- tracker kunjungan (pageview) ---- */
 (function(){
   if(!SUPABASE_URL.startsWith("http")) return;
   var vid = localStorage.getItem("ch_vid");
   if(!vid){ vid = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("ch_vid", vid); }
-  var base = {
-    path: location.pathname + (location.search || ""),
-    referrer: document.referrer || null,
-    device: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? "mobile" : "desktop",
-    visitor: vid
-  };
-  function post(extra, cb){
-    var body = Object.assign({}, base, extra || {});
-    fetch(SUPABASE_URL + "/rest/v1/pageviews", {
-      method:"POST",
-      headers:{ apikey: SUPA_ANON, Authorization: "Bearer " + SUPA_ANON, "Content-Type":"application/json", Prefer:"return=minimal" },
-      body: JSON.stringify(body),
-      keepalive: true
-    }).then(function(r){ if(!r.ok && cb) cb(); }).catch(function(){ if(cb) cb(); });
-  }
-  fetch("https://ipwho.is/").then(function(r){ return r.json(); }).then(function(g){
-    if(!g || g.success === false){ post({}); return; }
-    var geo = {
-      ip: g.ip || null,
-      city: g.city || null,
-      region: g.region || null,
-      country: g.country || null,
-      isp: (g.connection && g.connection.isp) || null
-    };
-    post(geo, function(){ post({}); }); // fallback kalau kolom geo belum ada
-  }).catch(function(){ post({}); });
-})();
-
-/* ---- geser foto produk (carousel) ---- */
-(function(){
-  const go = (ph, dir) => {
-    const imgs = Array.from(ph.querySelectorAll(".slides img"));
-    if(imgs.length < 2) return;
-    let idx = imgs.findIndex(i => i.classList.contains("on"));
-    idx = (idx + dir + imgs.length) % imgs.length;
-    imgs.forEach((im, i) => im.classList.toggle("on", i === idx));
-    ph.querySelectorAll(".dots i").forEach((d, i) => d.classList.toggle("on", i === idx));
-  };
-  grid.addEventListener("click", e => {
-    const btn = e.target.closest(".nav");
-    if(!btn) return;
-    const ph = btn.closest(".ph"); if(!ph) return;
-    go(ph, btn.classList.contains("next") ? 1 : -1);
-  });
-  let tsX = 0, tsPh = null;
-  grid.addEventListener("touchstart", e => {
-    const ph = e.target.closest(".ph"); if(!ph) return;
-    tsPh = ph; tsX = e.touches[0].clientX;
-  }, {passive:true});
-  grid.addEventListener("touchend", e => {
-    if(!tsPh) return;
-    const dx = e.changedTouches[0].clientX - tsX;
-    if(Math.abs(dx) > 30) go(tsPh, dx < 0 ? 1 : -1);
-    tsPh = null;
-  }, {passive:true});
+  fetch(SUPABASE_URL + "/rest/v1/pageviews", {
+    method:"POST",
+    headers:{ apikey: SUPA_ANON, Authorization: "Bearer " + SUPA_ANON, "Content-Type":"application/json", Prefer:"return=minimal" },
+    body: JSON.stringify({
+      path: location.pathname + (location.search || ""),
+      referrer: document.referrer || null,
+      device: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? "mobile" : "desktop",
+      visitor: vid
+    }),
+    keepalive: true
+  }).catch(function(){});
 })();
 
 /* ---- GA4 (aktif kalau GA4_ID diisi) ---- */
