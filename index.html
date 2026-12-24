@@ -497,7 +497,7 @@ document.getElementById("waTop").href = "https://wa.me/"+WA;
 document.getElementById("waFoot").href = "https://wa.me/"+WA;
 
 /* ---- detail produk: klik foto -> lihat lebih besar ---- */
-(function(){
+document.addEventListener("DOMContentLoaded", function(){
   var pd = document.getElementById("pd");
   var slides = document.getElementById("pdSlides");
   var dots = document.getElementById("pdDots");
@@ -565,7 +565,7 @@ document.getElementById("waFoot").href = "https://wa.me/"+WA;
     var dx = e.changedTouches[0].clientX - tsX;
     if(Math.abs(dx) > 35 && curN > 1) show(curIdx + (dx < 0 ? 1 : -1));
   }, {passive:true});
-})();
+});
 </script>
 
 <!-- detail produk -->
