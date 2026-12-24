@@ -425,6 +425,35 @@ loadCatalog();
   }).catch(function(){});
 })();
 
+/* ---- geser foto produk (carousel) ---- */
+(function(){
+  const go = function(ph, dir){
+    const imgs = Array.from(ph.querySelectorAll(".slides img"));
+    if(imgs.length < 2) return;
+    let idx = imgs.findIndex(function(i){ return i.classList.contains("on"); });
+    idx = (idx + dir + imgs.length) % imgs.length;
+    imgs.forEach(function(im, i){ im.classList.toggle("on", i === idx); });
+    ph.querySelectorAll(".dots i").forEach(function(d, i){ d.classList.toggle("on", i === idx); });
+  };
+  grid.addEventListener("click", function(e){
+    const btn = e.target.closest(".nav");
+    if(!btn) return;
+    const ph = btn.closest(".ph"); if(!ph) return;
+    go(ph, btn.classList.contains("next") ? 1 : -1);
+  });
+  let tsX = 0, tsPh = null;
+  grid.addEventListener("touchstart", function(e){
+    const ph = e.target.closest(".ph"); if(!ph) return;
+    tsPh = ph; tsX = e.touches[0].clientX;
+  }, {passive:true});
+  grid.addEventListener("touchend", function(e){
+    if(!tsPh) return;
+    const dx = e.changedTouches[0].clientX - tsX;
+    if(Math.abs(dx) > 30) go(tsPh, dx < 0 ? 1 : -1);
+    tsPh = null;
+  }, {passive:true});
+})();
+
 /* ---- GA4 (aktif kalau GA4_ID diisi) ---- */
 if(GA4_ID){
   (function(){
