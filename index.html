@@ -138,6 +138,33 @@
   .foot .brandf small{display:block;font-weight:400;font-size:10px;letter-spacing:.16em;color:var(--muted);margin-top:6px;text-transform:uppercase}
   .copy{max-width:1180px;margin:0 auto;padding:16px 20px 40px;font-size:12px;color:var(--muted);border-top:1px solid var(--line);margin-top:10px}
   @media(max-width:700px){.foot{grid-template-columns:1fr 1fr;gap:24px}}
+
+  /* detail produk (lightbox) */
+  .pd{position:fixed;inset:0;z-index:99;background:rgba(10,10,10,.93);display:flex;align-items:center;justify-content:center;padding:14px}
+  .pd.hidden{display:none}
+  .pdbox{background:var(--paper);border-radius:10px;width:100%;max-width:960px;max-height:calc(100vh - 28px);overflow-y:auto;display:grid;grid-template-columns:1.05fr .95fr;position:relative}
+  .pdimg{position:relative;background:#e9e7e0;aspect-ratio:4/5;overflow:hidden;border-radius:10px 0 0 10px}
+  .pdimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .3s}
+  .pdimg img.on{opacity:1}
+  .pdimg .pdnoimg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:Georgia,serif;font-size:60px;color:#b7b4a9}
+  .pdnav{position:absolute;top:50%;transform:translateY(-50%);z-index:4;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.94);border:0;font-size:18px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#0a0a0a;padding:0}
+  .pdnav.prev{left:10px}.pdnav.next{right:10px}
+  .pddots{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:4;display:flex;gap:5px}
+  .pddots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.6);display:block}
+  .pddots i.on{background:#fff}
+  .pdclose{position:absolute;top:10px;right:10px;z-index:6;width:32px;height:32px;border-radius:50%;border:0;background:#fff;font-size:16px;cursor:pointer;line-height:1}
+  .pdbody{padding:24px 24px 26px;display:flex;flex-direction:column;gap:8px}
+  .pdbody .brandl{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+  .pdbody .model{font-size:23px;font-weight:700;letter-spacing:-.01em;line-height:1.2}
+  .pdbody .meta{font-size:14px;color:var(--muted)}
+  .pdbody .pdcond{font-size:13px;border:1px solid var(--line);background:#fff;border-radius:4px;padding:6px 10px;display:inline-block;align-self:flex-start}
+  .pdbody .price{display:flex;align-items:baseline;gap:10px;margin-top:6px}
+  .pdbody .price .now{font-size:26px;font-weight:700}
+  .pdbody .price .was{font-size:14px;color:var(--muted);text-decoration:line-through}
+  .pdbody .order{margin-top:12px;text-align:center;font-size:14px;font-weight:600;padding:13px;background:var(--ink);color:#fff;border-radius:6px}
+  .pdbody .pcode{font-size:11px;letter-spacing:.12em;color:var(--muted)}
+  @media(max-width:760px){.pdbox{grid-template-columns:1fr}.pdimg{aspect-ratio:1/1;border-radius:10px 10px 0 0}}
+
 </style>
 </head>
 <body>
@@ -334,7 +361,7 @@ function render(list){
     const hasDisc = p.disc && p.disc < p.price;
     const cond = (LANG === "en" && COND_EN[p.cond]) ? COND_EN[p.cond] : p.cond;
     return `<div class="card">
-      <div class="ph">
+      <div class="ph" data-code="${p.code}">
         ${(() => { const im = (p.imgs && p.imgs.length) ? p.imgs : (p.img ? [p.img] : []); return im.length ? `<div class="slides">${im.map((u,i)=>`<img class="${i===0?"on":""}" src="${u}" alt="${p.brand} ${p.model}" loading="lazy">`).join("")}</div>` : ""; })()}
         ${(() => { const im = (p.imgs && p.imgs.length) ? p.imgs : (p.img ? [p.img] : []); return im.length > 1 ? `<button class="nav prev" aria-label="sebelumnya">‹</button><button class="nav next" aria-label="berikutnya">›</button><div class="dots">${im.map((_,i)=>`<i class="${i===0?"on":""}"></i>`).join("")}</div>` : ""; })()}
         <span class="code">${p.code}</span>
@@ -468,6 +495,99 @@ if(GA4_ID){
 
 document.getElementById("waTop").href = "https://wa.me/"+WA;
 document.getElementById("waFoot").href = "https://wa.me/"+WA;
+
+/* ---- detail produk: klik foto -> lihat lebih besar ---- */
+(function(){
+  var pd = document.getElementById("pd");
+  var slides = document.getElementById("pdSlides");
+  var dots = document.getElementById("pdDots");
+  var curN = 0, curIdx = 0;
+
+  function show(i){
+    if(!curN) return;
+    curIdx = (i + curN) % curN;
+    slides.querySelectorAll("img").forEach(function(im, k){ im.classList.toggle("on", k === curIdx); });
+    dots.querySelectorAll("i").forEach(function(d, k){ d.classList.toggle("on", k === curIdx); });
+  }
+
+  function openDetail(p){
+    var im = (p.imgs && p.imgs.length) ? p.imgs : (p.img ? [p.img] : []);
+    curN = im.length; curIdx = 0;
+    slides.innerHTML = im.length
+      ? im.map(function(u, i){ return '<img class="' + (i === 0 ? "on" : "") + '" src="' + u + '" alt="">'; }).join("")
+      : '<div class="pdnoimg">' + (p.brand ? p.brand.charAt(0) : "") + '</div>';
+    dots.innerHTML = curN > 1 ? im.map(function(_, i){ return '<i class="' + (i === 0 ? "on" : "") + '"></i>'; }).join("") : "";
+    document.getElementById("pdPrev").style.display = curN > 1 ? "flex" : "none";
+    document.getElementById("pdNext").style.display = curN > 1 ? "flex" : "none";
+
+    document.getElementById("pdCode").textContent = "KODE " + p.code;
+    document.getElementById("pdBrand").textContent = p.brand;
+    document.getElementById("pdModel").textContent = p.model;
+    document.getElementById("pdMeta").textContent = p.color + " · Size " + p.size;
+    document.getElementById("pdCond").textContent = (LANG === "en" && COND_EN[p.cond]) ? COND_EN[p.cond] : p.cond;
+    var hasDisc = p.disc && p.disc < p.price;
+    document.getElementById("pdNow").textContent = rp(hasDisc ? p.disc : p.price);
+    var was = document.getElementById("pdWas");
+    was.textContent = hasDisc ? rp(p.price) : "";
+    was.style.display = hasDisc ? "inline" : "none";
+    document.getElementById("pdOrder").href = "https://wa.me/" + WA + "?text=" + encodeURIComponent(t("wa_msg")(p));
+    document.getElementById("pdOrder").textContent = t("ask");
+
+    pd.classList.remove("hidden");
+    document.body.style.overflow = "hidden";
+  }
+  function closePd(){
+    pd.classList.add("hidden");
+    document.body.style.overflow = "";
+  }
+
+  grid.addEventListener("click", function(e){
+    if(e.target.closest(".nav")) return;
+    var ph = e.target.closest(".ph");
+    if(!ph) return;
+    var p = PRODUCTS.find(function(x){ return x.code === ph.dataset.code; });
+    if(p) openDetail(p);
+  });
+
+  document.getElementById("pdClose").onclick = closePd;
+  pd.addEventListener("click", function(e){ if(e.target === pd) closePd(); });
+  document.getElementById("pdPrev").onclick = function(){ show(curIdx - 1); };
+  document.getElementById("pdNext").onclick = function(){ show(curIdx + 1); };
+  document.addEventListener("keydown", function(e){
+    if(pd.classList.contains("hidden")) return;
+    if(e.key === "Escape") closePd();
+    if(e.key === "ArrowLeft") show(curIdx - 1);
+    if(e.key === "ArrowRight") show(curIdx + 1);
+  });
+  var tsX = 0;
+  pd.addEventListener("touchstart", function(e){ tsX = e.touches[0].clientX; }, {passive:true});
+  pd.addEventListener("touchend", function(e){
+    var dx = e.changedTouches[0].clientX - tsX;
+    if(Math.abs(dx) > 35 && curN > 1) show(curIdx + (dx < 0 ? 1 : -1));
+  }, {passive:true});
+})();
 </script>
+
+<!-- detail produk -->
+<div id="pd" class="pd hidden" role="dialog" aria-modal="true">
+  <div class="pdbox">
+    <button class="pdclose" id="pdClose" aria-label="tutup">✕</button>
+    <div class="pdimg" id="pdImg">
+      <div id="pdSlides"></div>
+      <button class="pdnav prev" id="pdPrev" aria-label="sebelumnya">‹</button>
+      <button class="pdnav next" id="pdNext" aria-label="berikutnya">›</button>
+      <div class="pddots" id="pdDots"></div>
+    </div>
+    <div class="pdbody" id="pdBody">
+      <span class="pcode" id="pdCode"></span>
+      <span class="brandl" id="pdBrand"></span>
+      <span class="model" id="pdModel"></span>
+      <span class="meta" id="pdMeta"></span>
+      <span class="pdcond" id="pdCond"></span>
+      <div class="price"><span class="now" id="pdNow"></span><span class="was" id="pdWas"></span></div>
+      <a class="order" id="pdOrder" target="_blank">Tanya via WA</a>
+    </div>
+  </div>
+</div>
 </body>
 </html>
