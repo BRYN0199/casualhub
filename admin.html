@@ -128,6 +128,7 @@
     <div class="panel">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px">
         <h2 style="margin:0">Daftar Produk</h2>
+        <button class="btn ghost sm" id="compressAllBtn">Kompres semua foto</button>
         <button class="btn sm" id="addBtn">+ Tambah Produk</button>
       </div>
       <div class="tablewrap">
@@ -352,6 +353,58 @@ $("imgGrid").addEventListener("click", e => {
   else pendingImgs.splice(i, 1);
   renderImgGrid();
 });
+async function shrink(file, maxDim, quality){
+  const bmp = await createImageBitmap(file);
+  let w = bmp.width, h = bmp.height;
+  const s = Math.min(1, maxDim / Math.max(w, h));
+  const cw = Math.max(1, Math.round(w * s)), ch = Math.max(1, Math.round(h * s));
+  const c = document.createElement("canvas"); c.width = cw; c.height = ch;
+  c.getContext("2d").drawImage(bmp, 0, 0, cw, ch);
+  if(bmp.close) bmp.close();
+  return await new Promise(r => c.toBlob(b => r(b), "image/jpeg", quality));
+}
+
+$("compressAllBtn").onclick = async () => {
+  if(!confirm("Kompres SEMUA foto produk? Foto lama ditimpa versi kecil (URL tetap sama, website nggak berubah).")) return;
+  const btn = $("compressAllBtn");
+  btn.disabled = true; btn.textContent = "Kompres…";
+  let done = 0, total = 0, saved = 0;
+  try{
+    const { data, error } = await sb.from("products").select("code,images,image_url");
+    if(error) throw error;
+    const jobs = [];
+    (data||[]).forEach(p => {
+      const ims = (Array.isArray(p.images) && p.images.length) ? p.images : (p.image_url ? [p.image_url] : []);
+      ims.forEach(u => jobs.push(u));
+    });
+    total = jobs.length;
+    for(const u of jobs){
+      try{
+        const marker = "/object/public/products/";
+        const idx = String(u).indexOf(marker);
+        if(idx < 0){ done++; continue; }
+        const path = decodeURIComponent(String(u).slice(idx + marker.length));
+        const r = await fetch(u);
+        if(!r.ok){ done++; continue; }
+        const blobIn = await r.blob();
+        const oldSize = blobIn.size;
+        const blob = await shrink(blobIn, 1200, 0.82);
+        if(!blob || blob.size >= oldSize){ done++; continue; }
+        const up = await sb.storage.from("products").upload(path, blob, { upsert: true, cacheControl: "2592000", contentType: "image/jpeg" });
+        if(up.error) throw new Error(up.error.message);
+        saved += (oldSize - blob.size);
+      }catch(e){ console.warn("skip", u, e); }
+      done++;
+      btn.textContent = "Kompres… " + done + "/" + total + " · hemat " + Math.round(saved/1e6) + " MB";
+    }
+    btn.textContent = "Selesai ✅ hemat " + Math.round(saved/1e6) + " MB";
+    setTimeout(() => { btn.textContent = "Kompres semua foto"; btn.disabled = false; }, 6000);
+  }catch(e){
+    alert("Gagal: " + e.message);
+    btn.disabled = false; btn.textContent = "Kompres semua foto";
+  }
+};
+
 $("addBtn").onclick = openAdd;
 $("cancelBtn").onclick = () => $("modal").classList.add("hidden");
 $("f_images").onchange = e => {
@@ -374,9 +427,10 @@ $("saveBtn").onclick = async () => {
   try{
     const uploaded = [];
     for(const p of pendingImgs){
-      const ext = (p.file.name.split(".").pop() || "jpg").toLowerCase();
-      const path = code + "-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6) + "." + ext;
-      const up = await sb.storage.from("products").upload(path, p.file, { upsert: true, cacheControl: "3600" });
+      let blob = p.file;
+      try{ const small = await shrink(p.file, 1200, 0.82); if(small && small.size < p.file.size) blob = small; }catch(e){}
+      const path = code + "-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6) + ".jpg";
+      const up = await sb.storage.from("products").upload(path, blob, { upsert: true, cacheControl: "2592000", contentType: "image/jpeg" });
       if(up.error) throw new Error("Upload foto: " + up.error.message);
       uploaded.push(sb.storage.from("products").getPublicUrl(path).data.publicUrl);
     }
