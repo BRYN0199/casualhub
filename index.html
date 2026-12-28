@@ -305,6 +305,8 @@ const GA4_ID = ""; // isi G-XXXXXXX kalau properti GA4 sudah dibuat
 
 /* DATA STOK — fallback statis. */
 const WA = "6282241431041";
+/* kode yang sudah sold -> sembunyikan dari katalog */
+const HIDDEN_CODES = ["D23","M24","M26","N22","N23","N29"];
 const PRODUCTS = [
  {code:"W12", brand:"Napapijri", model:"Cordura", color:"Black", size:"S", price:1900000, disc:1500000, cond:"Kikis & luka leher"},
  {code:"B26", brand:"Ellesse", model:"TC", color:"Yellow/Navy", size:"S", price:750000, disc:600000, cond:"Good"},
@@ -497,6 +499,7 @@ document.getElementById("langBtn").addEventListener("click", ()=>{
   applyLang(LANG === "id" ? "en" : "id");
 });
 
+for(let i=PRODUCTS.length-1;i>=0;i--){ if(HIDDEN_CODES.includes(String(PRODUCTS[i].code).toUpperCase())) PRODUCTS.splice(i,1); }
 applyLang(LANG);
 
 /* ---- katalog dari Supabase (fallback ke daftar statis) ---- */
@@ -507,7 +510,8 @@ async function loadCatalog(){
       headers:{ apikey: SUPA_ANON, Authorization: "Bearer " + SUPA_ANON }
     });
     if(!r.ok) return;
-    const rows = await r.json();
+    let rows = await r.json();
+    if(Array.isArray(rows)) rows = rows.filter(p => !HIDDEN_CODES.includes(String(p.code||"").toUpperCase()));
     if(Array.isArray(rows)){
       PRODUCTS.splice(0, PRODUCTS.length, ...rows.map(p => ({
         code:p.code, brand:p.brand, model:p.model, color:p.color, size:p.size,
