@@ -390,7 +390,7 @@ $("compressAllBtn").onclick = async () => {
         const oldSize = blobIn.size;
         const blob = await shrink(blobIn, 1200, 0.82);
         if(!blob || blob.size >= oldSize){ done++; continue; }
-        const up = await sb.storage.from("products").upload(path, blob, { upsert: true, cacheControl: "2592000", contentType: "image/jpeg" });
+        const up = await sb.storage.from("products").upload(path, blob, { upsert: false, cacheControl: "2592000", contentType: "image/jpeg" });
         if(up.error) throw new Error(up.error.message);
         saved += (oldSize - blob.size);
       }catch(e){ console.warn("skip", u, e); }
